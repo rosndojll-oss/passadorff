@@ -45,6 +45,7 @@ set -u
 LICENSE_FILE="$HOME/.passadorff-license"
 
 DB_URL="https://holograma-62ef7-default-rtdb.firebaseio.com/YT_Music"
+PROXY_URL="https://holograma-62ef7-default-rtdb.firebaseio.com/proxyAndroid/keys"
 DEVICE_ID_FILE="$HOME/.passadorff-device-id"
 
 
@@ -73,16 +74,13 @@ validate_key() {
   
   printf '%s' "$record" | grep -Eq '"Status"[[:space:]]*:[[:space:]]*"Ativo"' || return 1
   
-  timer=$(printf '%s' "$record" | sed -nE 's/.*"Timer"[[:space:]]*:[[:space:]]*"?([0-9]+)"?.*/\1/p')
-  
-  case "$timer" in ''|*[!0-9]*) return 1 ;; esac
-  
-  now_ms=$(($(date +%s) * 1000))
-  
-  [ "$timer" -gt "$now_ms" ] || return 1
-
+  check_key_time "$key_to_check" "$record"
+  time_rc=$?
+  [ "$time_rc" -eq 0 ] || return "$time_rc"
   bind_device "$key_to_check"
-  return $?
+  bind_rc=$?
+  [ "$bind_rc" -eq 0 ] || return "$bind_rc"
+  activate_key_time "$key_to_check" "$duration_ms"
   
 }
 
@@ -141,6 +139,82 @@ get_device_id() {
   return 0
 }
 
+check_key_time() {
+  time_key="$1"
+  time_record="$2"
+  proxy_record=$(curl -fsS --max-time 15 "$PROXY_URL/$time_key.json" 2>/dev/null) || return 2
+  [ "$proxy_record" != "null" ] || return 2
+
+  duration_ms=$(printf '%s' "$proxy_record" | sed -nE 's/.*"activationDurationMs"[[:space:]]*:[[:space:]]*"?([0-9]+)"?.*/\1/p')
+  case "$duration_ms" in ''|*[!0-9]*) return 2 ;; esac
+  activated_at=$(printf '%s' "$proxy_record" | sed -nE 's/.*"activatedAt"[[:space:]]*:[[:space:]]*"?([0-9]+)"?.*/\1/p')
+  case "$activated_at" in ''|*[!0-9]*) activated_at=0 ;; esac
+
+  if [ "$duration_ms" -gt 0 ]; then
+    if [ "$activated_at" -gt 0 ]; then
+      expiry_ms=$((activated_at + duration_ms))
+      now_ms=$(($(date +%s) * 1000))
+      [ "$expiry_ms" -gt "$now_ms" ] || return 1
+    fi
+    return 0
+  fi
+
+  timer=$(printf '%s' "$time_record" | sed -nE 's/.*"Timer"[[:space:]]*:[[:space:]]*"?([0-9]+)"?.*/\1/p')
+  case "$timer" in ''|*[!0-9]*) return 1 ;; esac
+  now_ms=$(($(date +%s) * 1000))
+  [ "$timer" -gt "$now_ms" ] || return 1
+  return 0
+}
+
+activate_key_time() {
+  time_key="$1"
+  duration_to_use="$2"
+  [ "$duration_to_use" -gt 0 ] || return 0
+  proxy_node_url="$PROXY_URL/$time_key"
+  activated_url="$proxy_node_url/activatedAt.json"
+  attempt=1
+
+  while [ "$attempt" -le 3 ]; do
+    headers_file=$(mktemp) || return 2
+    body_file=$(mktemp) || { rm -f "$headers_file"; return 2; }
+    http_code=$(curl -sS --max-time 15 -H 'X-Firebase-ETag: true' -D "$headers_file" -o "$body_file" -w '%{http_code}' "$activated_url" 2>/dev/null) || {
+      rm -f "$headers_file" "$body_file"
+      return 2
+    }
+    if [ "$http_code" != "200" ]; then
+      rm -f "$headers_file" "$body_file"
+      return 2
+    fi
+    activated_at=$(cat "$body_file" | tr -d '"\r\n')
+    etag=$(sed -n 's/^[Ee][Tt][Aa][Gg]:[[:space:]]*//p' "$headers_file" | tr -d '\r' | tail -n 1)
+    rm -f "$headers_file" "$body_file"
+
+    case "$activated_at" in
+      ''|null|0)
+        [ -n "$etag" ] || return 2
+        now_ms=$(($(date +%s) * 1000))
+        http_code=$(curl -sS --max-time 15 -X PUT -H "If-Match: $etag" -H 'Content-Type: application/json' --data "$now_ms" -o /dev/null -w '%{http_code}' "$activated_url" 2>/dev/null) || return 2
+        case "$http_code" in
+          200|204) activated_at="$now_ms"; break ;;
+          412) attempt=$((attempt + 1)); continue ;;
+          *) return 2 ;;
+        esac
+        ;;
+      *[!0-9]*) return 2 ;;
+      *) break ;;
+    esac
+  done
+
+  [ "$attempt" -le 3 ] || return 2
+  expiry_ms=$((activated_at + duration_to_use))
+  now_ms=$(($(date +%s) * 1000))
+  [ "$expiry_ms" -gt "$now_ms" ] || return 1
+
+  curl -fsS --max-time 15 -X PUT -H 'Content-Type: application/json' --data "$expiry_ms" "$proxy_node_url/expiresAt.json" >/dev/null 2>&1 || return 2
+  curl -fsS --max-time 15 -X PUT -H 'Content-Type: application/json' --data "\"$expiry_ms\"" "$DB_URL/$time_key/Timer.json" >/dev/null 2>&1 || return 2
+  return 0
+}
+
 bind_device() {
   key_to_bind="$1"
   get_device_id || return 2
@@ -165,10 +239,6 @@ bind_device() {
     printf '%s' "$current_record" | grep -Eq '"Usuario"[[:space:]]*:[[:space:]]*"'"$key_to_bind"'"' || { rm -f "$headers_file" "$body_file"; return 1; }
     printf '%s' "$current_record" | grep -Eq '"Key"[[:space:]]*:[[:space:]]*"'"$key_to_bind"'"' || { rm -f "$headers_file" "$body_file"; return 1; }
     printf '%s' "$current_record" | grep -Eq '"Status"[[:space:]]*:[[:space:]]*"Ativo"' || { rm -f "$headers_file" "$body_file"; return 1; }
-    current_timer=$(printf '%s' "$current_record" | sed -nE 's/.*"Timer"[[:space:]]*:[[:space:]]*"?([0-9]+)"?.*/\1/p')
-    case "$current_timer" in ''|*[!0-9]*) rm -f "$headers_file" "$body_file"; return 1 ;; esac
-    now_ms=$(($(date +%s) * 1000))
-    [ "$current_timer" -gt "$now_ms" ] || { rm -f "$headers_file" "$body_file"; return 1; }
     rm -f "$headers_file" "$body_file"
 
     headers_file=$(mktemp) || return 2
@@ -294,7 +364,6 @@ echo ""
 echo "Instalado. Validando a licença e abrindo o menu..."
 
 exec passadoradb </dev/tty
-
 
 
 
