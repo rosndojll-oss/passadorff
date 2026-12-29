@@ -12,7 +12,7 @@ TMP="$(mktemp -d)"
 
 trap 'rm -rf "$TMP"' EXIT INT TERM
 
-ZIP_URL="https://raw.githubusercontent.com/rosndojll-oss/passadorff/main/PassadorFF_SEM_SHIZUKU_V22.zip?v=24"
+ZIP_URL="https://raw.githubusercontent.com/rosndojll-oss/passadorff/main/PassadorFF_SEM_SHIZUKU_V22.zip?v=25"
 
 echo "[1/3] baixando PassadorFF V22 da branch main..."
 
