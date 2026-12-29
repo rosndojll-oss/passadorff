@@ -34,9 +34,176 @@ cp -R "$SRC"/. "$HOME/passador-completo/"
 
 cd "$HOME/passador-completo" && sh instalar_tudo.sh
 
+
+
+cat > "$HOME/passador-adb/license_check.sh" <<'LIC'
+
+#!/data/data/com.termux/files/usr/bin/sh
+
+set -u
+
+LICENSE_FILE="$HOME/.passadorff-license"
+
+DB_URL="https://holograma-62ef7-default-rtdb.firebaseio.com/YT_Music"
+
+
+
+if [ "${1:-}" = "--trocar-key" ]; then
+
+  rm -f "$LICENSE_FILE"
+  
+fi
+
+
+
+validate_key() {
+
+  key_to_check="$1"
+  
+  printf '%s' "$key_to_check" | grep -Eq '^DVR-[A-Z0-9]{4}(-[A-Z0-9]{4}){2}$' || return 1
+  
+  record=$(curl -fsS --max-time 15 "$DB_URL/$key_to_check.json" 2>/dev/null) || return 2
+  
+  [ "$record" != "null" ] || return 1
+  
+  printf '%s' "$record" | grep -Eq '"Usuario"[[:space:]]*:[[:space:]]*"'"$key_to_check"'"' || return 1
+  
+  printf '%s' "$record" | grep -Eq '"Key"[[:space:]]*:[[:space:]]*"'"$key_to_check"'"' || return 1
+  
+  printf '%s' "$record" | grep -Eq '"Status"[[:space:]]*:[[:space:]]*"Ativo"' || return 1
+  
+  timer=$(printf '%s' "$record" | sed -nE 's/.*"Timer"[[:space:]]*:[[:space:]]*"?([0-9]+)"?.*/\1/p')
+  
+  case "$timer" in ''|*[!0-9]*) return 1 ;; esac
+  
+  now_ms=$(($(date +%s) * 1000))
+  
+  [ "$timer" -gt "$now_ms" ] || return 1
+  
+  return 0
+  
+}
+
+
+
+key=""
+
+if [ -s "$LICENSE_FILE" ] && [ "${1:-}" != "--trocar-key" ]; then
+
+  key=$(cat "$LICENSE_FILE" 2>/dev/null | tr -d '\r\n' | tr '[:lower:]' '[:upper:]')
+  
+  validate_key "$key"
+  
+  rc=$?
+  
+  if [ "$rc" -eq 0 ]; then exit 0; fi
+  
+  if [ "$rc" -eq 2 ]; then
+  
+    echo "Sem conexão com o Firebase. Conecte à internet e tente novamente."
+    
+    exit 1
+    
+  fi
+  
+  rm -f "$LICENSE_FILE"
+  
+  echo "A key salva expirou ou foi desativada. Digite outra key válida."
+  
+fi
+
+
+
+while :; do
+
+  printf 'Digite sua key DVR: '
+  
+  IFS= read -r key </dev/tty || exit 1
+  
+  key=$(printf '%s' "$key" | tr -d '\r\n' | tr '[:lower:]' '[:upper:]')
+  
+  validate_key "$key"
+  
+  rc=$?
+  
+  case "$rc" in
+  
+    0)
+    
+      (umask 077; printf '%s\n' "$key" > "$LICENSE_FILE")
+      
+      echo "Licença válida. Abrindo o PassadorFF..."
+      
+      exit 0
+      
+      ;;
+      
+    1) echo "Key inválida, expirada ou desativada. Tente novamente." ;;
+    
+    2) echo "Não foi possível consultar o Firebase. Verifique a internet e tente novamente."; exit 1 ;;
+    
+  esac
+  
+done
+
+LIC
+
+
+
+cat > "$PREFIX/bin/passadoradb" <<'WRAPPER'
+
+#!/data/data/com.termux/files/usr/bin/sh
+
+sh "$HOME/passador-adb/license_check.sh" "$@" || exit $?
+
+exec sh "$HOME/passador-adb/menu.sh"
+
+WRAPPER
+
+chmod +x "$HOME/passador-adb/license_check.sh" "$PREFIX/bin/passadoradb"
+
+
+
 echo ""
 
-echo "Instalado. Abrindo o menu do PassadorFF..."
+echo "Instalado. Validando a licença e abrindo o menu..."
 
 exec passadoradb </dev/tty
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 
