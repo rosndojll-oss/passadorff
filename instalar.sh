@@ -1,5 +1,6 @@
 #!/data/data/com.termux/files/usr/bin/sh
 # PassadorFF V22: o gateway valida a licença e entrega o pacote privado.
+unset BASH_ENV ENV
 set -eu
 
 GATEWAY_INSTALLER='https://passgate-fi4upqpd.manus.space/install.sh'
