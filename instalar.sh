@@ -86,6 +86,33 @@ validate_key() {
 
 
 
+show_license_screen() {
+  printf '\033[2J\033[H\033[1;91m'
+  echo "  ███ █ █ ███ ███ ██"
+  echo "  █   █ █ █ █ █   █ █"
+  echo "  ███ █ █ ███ ██  ██"
+  echo "    █ █ █ █   █   █ █"
+  echo "  ███ ███ █   ███ █ █"
+  echo ""
+  echo "  ███  █  ███ ███  █  ██   █  ██"
+  echo "  █ █ █ █ █   █   █ █ █ █ █ █ █ █"
+  echo "  ███ ███ ███ ███ ███ █ █ █ █ ██"
+  echo "  █   █ █   █   █ █ █ █ █ █ █ █ █"
+  echo "  █   █ █ ███ ███ █ █ ██   █  █ █"
+  echo ""
+  echo "  ██  ███  ██  ███ ███ █    █  █ █"
+  echo "  █ █ █    █ █ █   █ █ █   █ █ █ █"
+  echo "  █ █ ██   ██  ██  ███ █   ███  █"
+  echo "  █ █ █    █ █ █   █   █   █ █  █"
+  echo "  ██  ███  █ █ ███ █   ███ █ █  █"
+  printf '\033[1;31m'
+  echo "  [ SUPER PASSADOR DE REPLAY ]"
+  printf '\033[0m'
+  echo ""
+  printf "  Digite sua key DVR:\n\n  > \033[?25h"
+}
+
+key_notice=""
 key=""
 
 if [ -s "$LICENSE_FILE" ] && [ "${1:-}" != "--trocar-key" ]; then
@@ -108,7 +135,7 @@ if [ -s "$LICENSE_FILE" ] && [ "${1:-}" != "--trocar-key" ]; then
   
   rm -f "$LICENSE_FILE"
   
-  echo "A key salva expirou ou foi desativada. Digite outra key válida."
+  key_notice="A key salva expirou ou foi desativada. Digite outra key válida."
   
 fi
 
@@ -116,7 +143,8 @@ fi
 
 while :; do
 
-  printf 'Digite sua key DVR: '
+  show_license_screen
+  if [ -n "$key_notice" ]; then printf '  %s\n\n' "$key_notice"; key_notice=""; fi
   
   IFS= read -r key </dev/tty || exit 1
   
@@ -138,7 +166,7 @@ while :; do
       
       ;;
       
-    1) echo "Key inválida, expirada ou desativada. Tente novamente." ;;
+    1) key_notice="Key inválida, expirada ou desativada. Tente novamente." ;;
     
     2) echo "Não foi possível consultar o Firebase. Verifique a internet e tente novamente."; exit 1 ;;
     
@@ -169,7 +197,6 @@ echo ""
 echo "Instalado. Validando a licença e abrindo o menu..."
 
 exec passadoradb </dev/tty
-
 
 
 
