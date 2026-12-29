@@ -5,9 +5,9 @@ set -e
 echo "== PassadorFF (ADB sem Shizuku) - instalador curl =="
 TMP="$(mktemp -d)"
 trap 'rm -rf "$TMP"' EXIT INT TERM
-ZIP_URL="https://github.com/rosndojll-oss/passadorff/releases/latest/download/PassadorFF_SEM_SHIZUKU_V7.zip"
+ZIP_URL="https://github.com/rosndojll-oss/passadorff/releases/latest/download/PassadorFF_SEM_SHIZUKU_V8.zip"
 echo "[1/3] baixando PassadorFF..."
-curl -fsSL -o "$TMP/pkg.zip" "$ZIP_URL" || curl -fsSL -o "$TMP/pkg.zip" "https://raw.githubusercontent.com/rosndojll-oss/passadorff/main/PassadorFF_SEM_SHIZUKU_V7.zip"
+curl -fsSL -o "$TMP/pkg.zip" "$ZIP_URL" || curl -fsSL -o "$TMP/pkg.zip" "https://raw.githubusercontent.com/rosndojll-oss/passadorff/main/PassadorFF_SEM_SHIZUKU_V8.zip"
 echo "[2/3] extraindo..."
 unzip -oq "$TMP/pkg.zip" -d "$TMP"
 if [ -d "$TMP/passador-completo" ]; then SRC="$TMP/passador-completo"; else SRC="$TMP"; fi
