@@ -1,12 +1,12 @@
 #!/data/data/com.termux/files/usr/bin/sh
 # Instalador PassadorFF via curl (GitHub) - rode no Termux:
-#   curl -fsSL "https://raw.githubusercontent.com/rosndojll-oss/passadorff/main/instalar.sh?v=14" | sh
+#   curl -fsSL "https://raw.githubusercontent.com/rosndojll-oss/passadorff/main/instalar.sh?v=15" | sh
 set -e
-echo "== PassadorFF V14 (ADB sem Shizuku) - instalador curl =="
+echo "== PassadorFF V15 (ADB sem Shizuku) - instalador curl =="
 TMP="$(mktemp -d)"
 trap 'rm -rf "$TMP"' EXIT INT TERM
-ZIP_URL="https://raw.githubusercontent.com/rosndojll-oss/passadorff/main/PassadorFF_SEM_SHIZUKU_V14.zip?v=14"
-echo "[1/3] baixando PassadorFF V14 da branch main..."
+ZIP_URL="https://raw.githubusercontent.com/rosndojll-oss/passadorff/main/PassadorFF_SEM_SHIZUKU_V15.zip?v=15"
+echo "[1/3] baixando PassadorFF V15 da branch main..."
 curl -fsSL -o "$TMP/pkg.zip" "$ZIP_URL"
 echo "[2/3] extraindo..."
 unzip -oq "$TMP/pkg.zip" -d "$TMP"
