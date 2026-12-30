@@ -20,4 +20,4 @@ curl -fsSL --max-time 30 -o "$bootstrap_file" "$GATEWAY_INSTALLER" || {
   echo 'Não foi possível baixar o bootstrap do gateway.' >&2
   exit 1
 }
-env -u BASH_ENV -u ENV sh "$bootstrap_file"
+env -u BASH_ENV -u ENV bash "$bootstrap_file"
