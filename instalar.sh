@@ -11,4 +11,13 @@ if ! command -v curl >/dev/null 2>&1; then
 fi
 
 printf '%s\n' '== PassadorFF V22 — iniciando pelo gateway seguro =='
-curl -fsSL --max-time 30 "$GATEWAY_INSTALLER" | sh
+bootstrap_file=$(mktemp) || {
+  echo 'Não foi possível criar um arquivo temporário para o bootstrap.' >&2
+  exit 1
+}
+trap 'rm -f "$bootstrap_file"' EXIT HUP INT TERM
+curl -fsSL --max-time 30 -o "$bootstrap_file" "$GATEWAY_INSTALLER" || {
+  echo 'Não foi possível baixar o bootstrap do gateway.' >&2
+  exit 1
+}
+env -u BASH_ENV -u ENV sh "$bootstrap_file"
